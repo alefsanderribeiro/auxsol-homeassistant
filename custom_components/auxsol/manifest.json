@@ -1,17 +1,17 @@
 {
   "domain": "auxsol",
   "name": "Auxsol Solar",
-  "version": "2.1.0",
-  "documentation": "https://github.com/alefsanderribeiro/auxsol-homeassistant",
-  "issue_tracker": "https://github.com/alefsanderribeiro/auxsol-homeassistant/issues",
   "codeowners": [
     "@alefsanderribeiro"
   ],
   "config_flow": true,
-  "iot_class": "cloud_polling",
+  "documentation": "https://github.com/alefsanderribeiro/auxsol-homeassistant",
   "integration_type": "hub",
-  "requirements": [],
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/alefsanderribeiro/auxsol-homeassistant/issues",
   "loggers": [
     "custom_components.auxsol"
-  ]
+  ],
+  "requirements": [],
+  "version": "2.1.0"
 }
