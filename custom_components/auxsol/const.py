@@ -27,6 +27,20 @@ DEFAULT_BASELINE = 0.0
 # Tarifa usada só quando a API não informa `tariff.fixPrice` da usina.
 DEFAULT_TARIFF = 1.0
 
+# Tolerância (kWh) para validar `yt` contra a âncora `yt - yy`.
+#
+# O inversor pode publicar um `yt` inflado logo após reconectar da queda de
+# rede (observado: +39,8 kWh em 24/11/2026) e se autocorrigir horas depois.
+# Como `yy` (total do ano) permaneceu íntegro nesse episódio, ele serve de
+# âncora: a diferença `yt - yy` deveria ser constante (geração antes do ano
+# corrente). Desvios acima desta tolerância são tratados como glitch do `yt`
+# e descartados, evitando que o HA registre energia inexistente.
+TOTAL_OFFSET_TOLERANCE = 2.0
+
+# Chave do storage que persiste as âncoras entre reinícios.
+STORAGE_KEY = f"{DOMAIN}.totals"
+STORAGE_VERSION = 1
+
 # Tipos de equipamento que a plataforma Auxsol gerencia por planta.
 DEVICE_BATTERY = "battery"
 DEVICE_METER = "meter"

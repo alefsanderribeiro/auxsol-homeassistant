@@ -109,10 +109,13 @@ def _status_text(value: Any) -> str | None:
 def _corrected_total_energy(snapshot: AuxsolSnapshot) -> float | None:
     """Geração total, sem a energia gerada antes do cadastro da usina.
 
-    O baseline é por instalação e vem das opções (padrão 0, que desativa a
-    correção — assim o comportamento é correto para qualquer usuário).
+    Usa o total já reconciliado pelo coordinator (`total_energy_kwh`), que é
+    imune aos saltos espúrios do `yt` após queda de rede. Sem total
+    reconciliado, cai para o `yt` cru — nunca para None por causa disso.
     """
-    raw = _num(_dig(snapshot.realtime, "energyData", "yt"))
+    raw = snapshot.total_energy_kwh
+    if raw is None:
+        raw = _num(_dig(snapshot.realtime, "energyData", "yt"))
     if raw is None:
         return None
     return round(raw - snapshot.baseline_kwh, 3)
@@ -120,7 +123,9 @@ def _corrected_total_energy(snapshot: AuxsolSnapshot) -> float | None:
 
 def _corrected_total_earnings(snapshot: AuxsolSnapshot) -> float | None:
     """Economia total, descontada a energia do comissionamento."""
-    raw = _num(_dig(snapshot.realtime, "energyData", "earnT"))
+    raw = snapshot.total_earnings_brl
+    if raw is None:
+        raw = _num(_dig(snapshot.realtime, "energyData", "earnT"))
     if raw is None:
         return None
     return round(raw - snapshot.baseline_kwh * snapshot.tariff, 2)
