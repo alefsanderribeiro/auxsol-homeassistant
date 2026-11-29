@@ -1,6 +1,10 @@
 {
   "domain": "auxsol",
   "name": "Auxsol Solar",
+  "categories": [
+    "energy.solar_batteries",
+    "energy.meters_monitoring"
+  ],
   "codeowners": [
     "@alefsanderribeiro"
   ],
