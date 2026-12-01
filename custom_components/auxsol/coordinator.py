@@ -253,12 +253,17 @@ class AuxsolCoordinator(DataUpdateCoordinator[AuxsolSnapshot]):
         """Calcula a energia gerada antes do cadastro da usina.
 
         O total (`yt`) inclui a geração de comissionamento; a série diária não.
-        Isolamos o excedente somando os meses já fechados da série anual e
-        comparando com o total menos o mês corrente:
 
-            baseline = yt − ym − Σ(meses anteriores da série anual)
+        A defasagem `yt − yy` (a âncora persistida por `_reconcile_totals`) é,
+        por construção, a geração anterior ao ano corrente. Quando a usina foi
+        criada no próprio ano corrente, essa geração anterior ao ano é
+        exatamente a geração de comissionamento — logo o baseline é a própria
+        âncora. Usar a série anual aqui seria frágil: além de exigir chamadas
+        extras, a série diária pode estar inflada (o portal já reescreveu o dia
+        17/11/2026 de ~41 para ~79 kWh) e contaminaria o cálculo.
 
-        Assim funciona para qualquer usina, nova ou antiga.
+        Para usinas mais antigas (criadas em ano anterior), o baseline continua
+        vindo da soma dos meses fechados da série anual.
         """
         yt = _as_float((realtime.get("energyData") or {}).get("yt"))
         ym = _as_float((realtime.get("energyData") or {}).get("ym"))
@@ -285,6 +290,24 @@ class AuxsolCoordinator(DataUpdateCoordinator[AuxsolSnapshot]):
 
         ano_atual = time.gmtime().tm_year
         mes_atual = time.gmtime().tm_mon
+
+        # Usina criada no ano corrente: o baseline é a geração anterior ao ano
+        # corrente, que é a própria âncora persistida (yt - yy). Nada a somar
+        # da série anual — não existem meses fechados de anos anteriores, e a
+        # série do ano corrente ainda está em curso (e pode estar inflada).
+        if inicio == ano_atual:
+            if self._energy_anchor is not None:
+                self._baseline_auto = max(round(self._energy_anchor, 3), 0.0)
+            else:
+                # Sem âncora ainda: usa a defasagem atual como melhor estimativa.
+                self._baseline_auto = max(round(yt - yy, 3), 0.0) if yy is not None else 0.0
+            self._baseline_at = time.monotonic()
+            _LOGGER.debug(
+                "Baseline (usina do ano corrente) = %.3f kWh (âncora yt-yy)",
+                self._baseline_auto,
+            )
+            return
+
         anteriores = 0.0
         try:
             for ano in range(inicio, ano_atual + 1):
