@@ -28,6 +28,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER, STATUS_MAP
@@ -649,8 +650,18 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class AuxsolInverterSensor(CoordinatorEntity[AuxsolCoordinator], SensorEntity):
-    """Sensor do inversor principal da usina."""
+class AuxsolInverterSensor(
+    CoordinatorEntity[AuxsolCoordinator], SensorEntity, RestoreEntity
+):
+    """Sensor do inversor principal da usina.
+
+    Sensores acumulativos (``TOTAL_INCREASING``) guardam o último valor bom e
+    restauram-no após reinício. Motivo: o recorder do HA trata a passagem
+    ``número -> unknown/unavailable -> número`` como *reset de medidor* e zera o
+    ``sum`` da estatística; o ``change`` do dia seguinte fica negativo
+    (bug observado em 02/12/2026: sum caiu de 524,21 para 9,70 kWh após uma
+    falha transitória da API às 16:56 UTC).
+    """
 
     _attr_has_entity_name = True
     entity_description: AuxsolSensorDescription
@@ -676,15 +687,48 @@ class AuxsolInverterSensor(CoordinatorEntity[AuxsolCoordinator], SensorEntity):
             serial_number=sn,
             configuration_url="https://www.auxsolcloud.com",
         )
+        self._last_good_value: Any = None
+
+    @property
+    def _is_accumulative(self) -> bool:
+        return (
+            self.entity_description.state_class
+            == SensorStateClass.TOTAL_INCREASING
+        )
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not self._is_accumulative:
+            return
+        last_state = await self.async_get_last_state()
+        if last_state is not None and last_state.state not in ("unknown", "unavailable"):
+            try:
+                self._last_good_value = float(last_state.state)
+            except (TypeError, ValueError):
+                pass
+
+    @property
+    def available(self) -> bool:
+        # Um acumulador nunca fica indisponível depois de já ter valor:
+        # `unavailable` faria o recorder zerar o `sum` na volta.
+        if self._is_accumulative and self._last_good_value is not None:
+            return True
+        return super().available
 
     @property
     def native_value(self) -> Any:
-        if not self.coordinator.data:
-            return None
-        try:
-            return self.entity_description.value_fn(self.coordinator.data)
-        except (KeyError, IndexError, TypeError):
-            return None
+        value: Any = None
+        if self.coordinator.data:
+            try:
+                value = self.entity_description.value_fn(self.coordinator.data)
+            except (KeyError, IndexError, TypeError):
+                value = None
+        if self._is_accumulative:
+            if value is None:
+                # Mantém o último valor conhecido em vez de publicar None.
+                return self._last_good_value
+            self._last_good_value = value
+        return value
 
 
 class AuxsolDeviceSensor(CoordinatorEntity[AuxsolCoordinator], SensorEntity):
