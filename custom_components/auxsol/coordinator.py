@@ -104,7 +104,7 @@ class AuxsolCoordinator(DataUpdateCoordinator[AuxsolSnapshot]):
         self._last_earn_y: float | None = None
         self._totals_at: float | None = None
         self._last_saved_anchor: tuple[float | None, float | None] | None = None
-        self._store = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}.{plant_id or 'plant'}")
+        self._store = Store(hass, STORAGE_VERSION, f"{STORAGE_KEY}.{plant_id or 'plant'}.v2")
         self._store_loaded = False
 
     # ------------------------------------------------------------- baseline
@@ -194,7 +194,12 @@ class AuxsolCoordinator(DataUpdateCoordinator[AuxsolSnapshot]):
                     "Publicando %.2f derivado de yy.",
                     yt, offset, self._energy_anchor, trusted,
                 )
-            self._yt_safe = self._monotonic(self._yt_safe, trusted, "yt")
+            # O valor LÍQUIDO publicado pelo sensor é `yy` (total do ano). É ele
+            # que precisa ser monotônico — não o bruto `yy + âncora`. Proteger o
+            # bruto não impede o recuo do líquido quando o baseline (a própria
+            # âncora) é reaplicado na camada do sensor, o que já causou resets de
+            # medidor (HA interpreta queda de total_increasing como reset).
+            self._yt_safe = self._monotonic(self._yt_safe, yy, "yy")
             self._last_yy = yy
 
         if earn_t is not None and earn_y is not None:
@@ -214,7 +219,8 @@ class AuxsolCoordinator(DataUpdateCoordinator[AuxsolSnapshot]):
                     "Publicando %.2f derivado de earnY.",
                     earn_t, e_offset, self._earn_anchor, e_trusted,
                 )
-            self._earn_t_safe = self._monotonic(self._earn_t_safe, e_trusted, "earnT")
+            # Idem: o valor líquido publicado é `earnY` (economia do ano).
+            self._earn_t_safe = self._monotonic(self._earn_t_safe, earn_y, "earnY")
             self._last_earn_y = earn_y
 
         if self._yt_safe is not None or self._earn_t_safe is not None:

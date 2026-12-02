@@ -107,28 +107,29 @@ def _status_text(value: Any) -> str | None:
 
 # ------------------------------------------------------------- inversor: valores
 def _corrected_total_energy(snapshot: AuxsolSnapshot) -> float | None:
-    """Geração total, sem a energia gerada antes do cadastro da usina.
+    """Geração total líquida (sem a energia do comissionamento).
 
-    Usa o total já reconciliado pelo coordinator (`total_energy_kwh`), que é
-    imune aos saltos espúrios do `yt` após queda de rede. Sem total
-    reconciliado, cai para o `yt` cru — nunca para None por causa disso.
+    O coordinator já entrega `total_energy_kwh` como o valor LÍQUIDO
+    monotônico (o `yy`/total do ano, imune a saltos e recuos do `yt`). Aqui
+    apenas o repassamos — sem subtrair o baseline de novo, o que quebraria a
+    monotonicidade e dispararia reset de medidor no HA.
     """
     raw = snapshot.total_energy_kwh
     if raw is None:
-        raw = _num(_dig(snapshot.realtime, "energyData", "yt"))
+        raw = _num(_dig(snapshot.realtime, "energyData", "yy"))
     if raw is None:
         return None
-    return round(raw - snapshot.baseline_kwh, 3)
+    return round(raw, 3)
 
 
 def _corrected_total_earnings(snapshot: AuxsolSnapshot) -> float | None:
-    """Economia total, descontada a energia do comissionamento."""
+    """Economia total líquida (sem o comissionamento)."""
     raw = snapshot.total_earnings_brl
     if raw is None:
-        raw = _num(_dig(snapshot.realtime, "energyData", "earnT"))
+        raw = _num(_dig(snapshot.realtime, "energyData", "earnY"))
     if raw is None:
         return None
-    return round(raw - snapshot.baseline_kwh * snapshot.tariff, 2)
+    return round(raw, 2)
 
 
 @dataclass(frozen=True, kw_only=True)
