@@ -268,6 +268,76 @@ INVERTER_SENSORS: tuple[AuxsolSensorDescription, ...] = (
         icon="mdi:check-circle",
         value_fn=lambda s: _status_text(s.inverter.get("status")),
     ),
+    # ------------------------------------------------- strings/MPPT (pvList)
+    # Cada string do inversor expõe corrente (i, A), tensão (u, V) e potência
+    # (p, W). A potência vem em WATTS — convertemos para kW.
+    AuxsolSensorDescription(
+        key="string1_power", name="String 1 — Potência",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:solar-panel",
+        value_fn=lambda s: _num(_dig(s.realtime, "energyData", "pvList", 0, "p")) / 1000
+        if _dig(s.realtime, "energyData", "pvList", 0, "p") is not None else None,
+    ),
+    AuxsolSensorDescription(
+        key="string1_voltage", name="String 1 — Tensão",
+        device_class=SensorDeviceClass.VOLTAGE,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:flash",
+        value_fn=lambda s: _num(_dig(s.realtime, "energyData", "pvList", 0, "u")),
+    ),
+    AuxsolSensorDescription(
+        key="string1_current", name="String 1 — Corrente",
+        device_class=SensorDeviceClass.CURRENT,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:current-dc",
+        value_fn=lambda s: _num(_dig(s.realtime, "energyData", "pvList", 0, "i")),
+    ),
+    AuxsolSensorDescription(
+        key="string2_power", name="String 2 — Potência",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:solar-panel",
+        value_fn=lambda s: _num(_dig(s.realtime, "energyData", "pvList", 1, "p")) / 1000
+        if _dig(s.realtime, "energyData", "pvList", 1, "p") is not None else None,
+    ),
+    AuxsolSensorDescription(
+        key="string2_voltage", name="String 2 — Tensão",
+        device_class=SensorDeviceClass.VOLTAGE,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:flash",
+        value_fn=lambda s: _num(_dig(s.realtime, "energyData", "pvList", 1, "u")),
+    ),
+    AuxsolSensorDescription(
+        key="string2_current", name="String 2 — Corrente",
+        device_class=SensorDeviceClass.CURRENT,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:current-dc",
+        value_fn=lambda s: _num(_dig(s.realtime, "energyData", "pvList", 1, "i")),
+    ),
+    # ------------------------------------------------- alarmes/falhas
+    AuxsolSensorDescription(
+        key="alarm_code", name="Código de alarme",
+        icon="mdi:alert-circle",
+        value_fn=lambda s: _dig(s.realtime, "alarmCurrent", "alarmCode"),
+    ),
+    AuxsolSensorDescription(
+        key="fault_code", name="Código de falha",
+        icon="mdi:alert-octagon",
+        value_fn=lambda s: _dig(s.realtime, "alarmCurrent", "faultCode"),
+    ),
+    AuxsolSensorDescription(
+        key="alarm_count", name="Contagem de alarmes",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:counter",
+        value_fn=lambda s: _num(_dig(s.realtime, "alarmCurrent", "alarmCount")),
+    ),
 )
 
 
