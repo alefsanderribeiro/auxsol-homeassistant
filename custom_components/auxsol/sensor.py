@@ -109,27 +109,20 @@ def _status_text(value: Any) -> str | None:
 def _corrected_total_energy(snapshot: AuxsolSnapshot) -> float | None:
     """Geração total líquida (sem a energia do comissionamento).
 
-    O coordinator já entrega `total_energy_kwh` como o valor LÍQUIDO
-    monotônico (o `yy`/total do ano, imune a saltos e recuos do `yt`). Aqui
-    apenas o repassamos — sem subtrair o baseline de novo, o que quebraria a
-    monotonicidade e dispararia reset de medidor no HA.
+    Publica o mesmo valor do sensor de geração no ano (`yy`), que é o total
+    líquido correto para esta instalação (a usina nasceu em 2026, então
+    `yt − comissionamento == yy`). Lemos `yy` direto do realtime — como o
+    `energy_year` — porque ele permanece presente no payload mesmo quando o
+    inversor está desligado à noite; depender do `total_energy_kwh` do
+    coordinator deixava o sensor `unavailable` de madrugada e, ao voltar,
+    o recorder reiniciava o acumulado (reset de medidor → dia negativo).
     """
-    raw = snapshot.total_energy_kwh
-    if raw is None:
-        raw = _num(_dig(snapshot.realtime, "energyData", "yy"))
-    if raw is None:
-        return None
-    return round(raw, 3)
+    return _num(_dig(snapshot.realtime, "energyData", "yy"))
 
 
 def _corrected_total_earnings(snapshot: AuxsolSnapshot) -> float | None:
     """Economia total líquida (sem o comissionamento)."""
-    raw = snapshot.total_earnings_brl
-    if raw is None:
-        raw = _num(_dig(snapshot.realtime, "energyData", "earnY"))
-    if raw is None:
-        return None
-    return round(raw, 2)
+    return _num(_dig(snapshot.realtime, "energyData", "earnY"))
 
 
 @dataclass(frozen=True, kw_only=True)
